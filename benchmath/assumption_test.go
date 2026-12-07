@@ -109,6 +109,13 @@ func TestCompareNone(t *testing.T) {
 		Comparison{P: 1, N1: 4, N2: 4, Alpha: 0.05},
 		"all samples are equal")
 
+	// NaN values (a benchmark that ran zero iterations reports NaN).
+	// This used to never terminate (go.dev/issue/77987).
+	s1 = NewSample([]float64{1, 2, 3, math.NaN()}, &thr)
+	s2 = NewSample([]float64{1, 2, 3, 4}, &thr)
+	checkComparison(t, a.Compare(s1, s2),
+		Comparison{P: 1, N1: 4, N2: 4, Alpha: 0.05},
+		"samples contain NaN values")
 }
 
 func TestSummaryNormal(t *testing.T) {
