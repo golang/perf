@@ -5,6 +5,7 @@
 package benchmath
 
 import (
+	"errors"
 	"fmt"
 	"math"
 	"sync"
@@ -108,8 +109,29 @@ func uTestSamples(alpha float64) (op string, n int) {
 	return ">", len(uTestMinP)
 }
 
+// errNaN is reported when a sample contains NaN values. A benchmark
+// that runs zero iterations reports a NaN result.
+var errNaN = errors.New("samples contain NaN values")
+
+func hasNaN(xs []float64) bool {
+	for _, x := range xs {
+		if math.IsNaN(x) {
+			return true
+		}
+	}
+	return false
+}
+
 func (assumeNothing) Compare(s1, s2 *Sample) Comparison {
-	res, err := stats.MannWhitneyUTest(s1.Values, s2.Values, stats.LocationDiffers)
+	var res *stats.MannWhitneyUTestResult
+	var err error
+	if hasNaN(s1.Values) || hasNaN(s2.Values) {
+		// The U-test is undefined for NaN, and MannWhitneyUTest
+		// never terminates on it (go.dev/issue/77987).
+		err = errNaN
+	} else {
+		res, err = stats.MannWhitneyUTest(s1.Values, s2.Values, stats.LocationDiffers)
+	}
 	if err != nil {
 		// The U-test failed. Report as if there's no
 		// significant difference, along with the error.
